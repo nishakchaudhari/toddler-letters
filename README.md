@@ -45,7 +45,7 @@ Until you run step 2, the device's built-in voice says the name and the game's v
 ## Voice and credits
 
 - Speech is pre-generated with **[Kokoro](https://github.com/hexgrad/kokoro)** (Apache 2.0), an open-source neural text-to-speech model, using its warm **"Heart"** voice (`af_heart`) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT). All the clips live in `audio/` (about 1.1 MB), so no internet is needed while playing.
-- Cheers and praise get an excited delivery: [Praat](https://www.fon.hum.uva.nl/praat/) (GPL, via [parselmouth](https://github.com/YannickJadoul/Parselmouth)) widens the voice's melody and lifts its pitch, the way people talk to excited toddlers. Tune it with `STYLES` in `tools/make_voice.py`.
+- Every clip gets a sing-song delivery: [Praat](https://www.fon.hum.uva.nl/praat/) (GPL, via [parselmouth](https://github.com/YannickJadoul/Parselmouth)) re-sings it at a brighter pitch with bigger ups and downs, the way people talk to toddlers. Tune it with `STYLES` in `tools/make_voice.py`.
 - To try another voice: `python3 tools/make_voice.py --voice af_aoede` (others include `af_jessica`, `bf_alice`, `am_puck`). This regenerates every clip.
 - Sound effects are synthesized live in the browser with the Web Audio API, so there are no sound files.
 - Emoji are drawn by your device's emoji font.

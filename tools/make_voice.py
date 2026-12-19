@@ -15,8 +15,8 @@ Rebuild every clip (letters, hints, praise) from scratch:
 
     python3 tools/make_voice.py --all
 
-Cheers and praise get an excited delivery: Praat (via parselmouth) widens the
-voice's melody and lifts its pitch, the way people talk to excited toddlers.
+Every clip gets a sing-song delivery: Praat (via parselmouth) re-sings it at a
+brighter pitch with bigger ups and downs, the way people talk to toddlers.
 
 Requirements: Python 3.10+, `pip install kokoro-onnx soundfile praat-parselmouth`, and ffmpeg for
 small, volume-matched .mp3 files (without ffmpeg, .wav files are written instead).
@@ -40,10 +40,12 @@ MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model
 MODEL_FILES = ["kokoro-v1.0.onnx", "voices-v1.0.bin"]
 DEFAULT_VOICE = "af_heart"  # warm, smooth American voice
 
-# Delivery styles: (Kokoro speed, melody widening, pitch lift). 1.0 = the voice as it is.
+# Delivery styles: (Kokoro speed, target pitch in Hz, pitch-range factor).
+# Praat re-sings each clip around the target pitch and multiplies its ups and downs by the factor:
+# the warm, sing-song way people talk to toddlers. (Picked by ear: "sing-song" sample.)
 STYLES = {
-    "friendly": (0.95, 1.3, 1.05),  # hints and instructions: warm, a little sing-song
-    "excited": (1.02, 1.75, 1.13),  # cheers and praise: big, bouncy, high
+    "friendly": (0.95, 290, 1.9),  # hints and instructions: a touch slower
+    "excited": (1.0, 290, 1.9),    # cheers and praise
 }
 
 BASE_PHRASES = {
@@ -83,22 +85,27 @@ def style_of(cid):
     return STYLES["excited" if cid.startswith(EXCITED) else "friendly"]
 
 
-def excite(samples, rate, widen, lift):
-    """Widen the melody around its average pitch and lift it (Praat overlap-add resynthesis)."""
-    if widen == 1 and lift == 1:
-        return samples
+def singsong(samples, rate, pitch_hz, range_factor, floor_hz=130, ceiling_hz=600):
+    """Move the voice to pitch_hz and widen its melody: the same mapping as Praat's "Change gender"
+    (formants unchanged), but clamped, because the low creak at the end of a sentence would
+    otherwise be pushed toward 0 Hz, which makes Praat's resynthesis hang."""
     import numpy as np
     import parselmouth
     from parselmouth.praat import call
-    snd = parselmouth.Sound(samples.astype(np.float64), rate)
-    m = call(snd, "To Manipulation", 0.01, 75, 600)
-    tier = call(m, "Extract pitch tier")
-    mean = call(tier, "Get mean (curve)", 0, 0)
-    if not mean or mean != mean:  # no voiced sound found
+    snd = parselmouth.Sound(np.asarray(samples, dtype=np.float64), rate)
+    try:
+        pitch = call(snd, "To Pitch", 0.0, 75, 600)
+        median = call(pitch, "Get quantile", 0, 0, 0.5, "Hertz")
+        if not median or median != median:
+            return samples  # no voiced sound found
+        m = call(snd, "To Manipulation", 0.01, 75, 600)
+        tier = call(m, "Extract pitch tier")
+        k = pitch_hz / median
+        call(tier, "Formula", f"min({ceiling_hz}, max({floor_hz}, {pitch_hz} + (self * {k} - {pitch_hz}) * {range_factor}))")
+        call([tier, m], "Replace pitch tier")
+        return call(m, "Get resynthesis (overlap-add)").values[0]
+    except parselmouth.PraatError:
         return samples
-    call(tier, "Formula", f"{mean * lift} * (self / {mean}) ^ {widen}")
-    call([tier, m], "Replace pitch tier")
-    return call(m, "Get resynthesis (overlap-add)").values[0]
 
 
 def letter_phrases():
@@ -169,9 +176,9 @@ def main():
     AUDIO.mkdir(exist_ok=True)
     for i, (cid, text) in enumerate(jobs.items(), 1):
         print(f"[{i}/{len(jobs)}] {cid}: {text}")
-        speed, widen, lift = style_of(cid)
+        speed, pitch_hz, range_factor = style_of(cid)
         samples, rate = tts.create(text, voice=voice, speed=speed, lang="en-us")
-        samples = excite(samples, rate, widen, lift)
+        samples = singsong(samples, rate, pitch_hz, range_factor)
         wav = AUDIO / f"{cid}.wav"
         sf.write(str(wav), samples, rate)
         if ffmpeg:
