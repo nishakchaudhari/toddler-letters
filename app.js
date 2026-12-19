@@ -3,7 +3,8 @@
 
 const $ = (s) => document.querySelector(s);
 const ABC = Object.keys(LETTERS);
-const COLORS = ['#ff5a5f', '#ff9f1c', '#2ec4b6', '#7b5cff', '#ff4fa3', '#3a86ff', '#4cd964', '#f15bb5'];
+// calm, muted accents: coral, mustard, sage, dusty blue, lavender, rose, teal, clay
+const COLORS = ['#ee9c7e', '#ddb04a', '#7fb08f', '#7fa6c8', '#a99bd0', '#e3a1a8', '#6fb3b0', '#d4896a'];
 const colorOf = (L) => COLORS[ABC.indexOf(L) % COLORS.length];
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -200,7 +201,7 @@ const Draw = {
   running: false,
   guide: $('#guide'), ink: $('#ink'),
   letter: 'A', strokes: [], cur: 0, idx: 0, locked: false,
-  pointer: null, last: null, inkColor: '#ff5a5f',
+  pointer: null, last: null, inkColor: '#ee9c7e',
   misses: 0, lastHint: 0, lastActivity: 0, lastTick: 0, touched: false,
   ghost: null, sparks: [], pulseUntil: 0, glowUntil: 0,
 
@@ -397,18 +398,18 @@ const Draw = {
     }
 
     // the "road" for every line of the letter
-    for (const s of this.strokes) { this.path(c, s); c.strokeStyle = '#ece5f8'; c.lineWidth = lane + u * 3; c.stroke(); }
+    for (const s of this.strokes) { this.path(c, s); c.strokeStyle = '#e7dfd0'; c.lineWidth = lane + u * 3; c.stroke(); }
     for (const s of this.strokes) { this.path(c, s); c.strokeStyle = '#ffffff'; c.lineWidth = lane; c.stroke(); }
 
     const glow = this.glowUntil > now;
     this.strokes.forEach((s, i) => {
       if (i < this.cur) { // finished lines
         this.path(c, s);
-        c.strokeStyle = glow ? `hsl(${(now / 3 + i * 60) % 360} 90% 60%)` : this.color;
+        c.strokeStyle = glow ? COLORS[Math.floor(now / 120 + i) % COLORS.length] : this.color;
         c.lineWidth = lane * (glow ? 0.95 : 0.72);
         c.stroke();
       } else if (i > this.cur) { // later lines: faint dots
-        c.fillStyle = '#d9d0ea';
+        c.fillStyle = '#ddd4c5';
         for (let k = 0; k < s.length; k += 5) { c.beginPath(); c.arc(this.sx(s[k]), this.sy(s[k]), u * 1.1, 0, 7); c.fill(); }
       }
     });
@@ -420,7 +421,7 @@ const Draw = {
       if (t > 1.25 || g.pts !== this.strokes[this.cur]) this.ghost = null;
       else {
         const pts = g.pts, i = Math.min(pts.length - 1, Math.floor(g.from + (pts.length - 1 - g.from) * Math.min(1, t)));
-        this.path(c, pts, g.from, i); c.strokeStyle = 'rgba(123,92,255,.3)'; c.lineWidth = lane * 0.5; c.stroke();
+        this.path(c, pts, g.from, i); c.strokeStyle = 'rgba(47,58,86,.16)'; c.lineWidth = lane * 0.5; c.stroke();
         finger = pts[i];
       }
     }
@@ -429,10 +430,10 @@ const Draw = {
     if (s && !this.locked) {
       const n = s.length, idx = this.idx;
       // dots ahead
-      c.fillStyle = '#b6a6db';
+      c.fillStyle = '#bfb3a0';
       for (let k = idx + 4; k < n - 4; k += 4) { c.beginPath(); c.arc(this.sx(s[k]), this.sy(s[k]), u * 1.4, 0, 7); c.fill(); }
       // arrows ahead, showing which way to go
-      c.strokeStyle = '#9b86d1'; c.lineWidth = u * 1.6;
+      c.strokeStyle = '#a69a86'; c.lineWidth = u * 1.6;
       for (let k = idx + 12; k < n - 10; k += 18) {
         const a = s[k], b = s[Math.min(n - 1, k + 3)], ang = Math.atan2(b.y - a.y, b.x - a.x);
         const x = this.sx(a), y = this.sy(a), r = u * 3.2;
@@ -447,12 +448,12 @@ const Draw = {
       // goal star
       const e = s[n - 1];
       this.star(c, this.sx(e), this.sy(e), u * 7, now / 900);
-      c.fillStyle = '#ffd84d'; c.fill(); c.strokeStyle = '#f2a900'; c.lineWidth = u * 0.8; c.stroke();
+      c.fillStyle = '#e8bf5a'; c.fill(); c.strokeStyle = '#c99c33'; c.lineWidth = u * 0.8; c.stroke();
       // green "start here" dot
       const h = s[idx], pulse = this.pulseUntil > now ? 0.3 : 0.1;
       const r = u * 7 * (1 + pulse * Math.sin(now / 120));
-      c.fillStyle = 'rgba(76,217,100,.25)'; c.beginPath(); c.arc(this.sx(h), this.sy(h), r * 1.6, 0, 7); c.fill();
-      c.fillStyle = '#4cd964'; c.beginPath(); c.arc(this.sx(h), this.sy(h), r, 0, 7); c.fill();
+      c.fillStyle = 'rgba(111,174,140,.25)'; c.beginPath(); c.arc(this.sx(h), this.sy(h), r * 1.6, 0, 7); c.fill();
+      c.fillStyle = '#6fae8c'; c.beginPath(); c.arc(this.sx(h), this.sy(h), r, 0, 7); c.fill();
       c.strokeStyle = '#fff'; c.lineWidth = u * 1.2; c.stroke();
       if (idx === 0 && this.strokes.length > 1) {
         c.fillStyle = '#fff'; c.font = `800 ${u * 8}px ${getComputedStyle(document.body).fontFamily}`;
