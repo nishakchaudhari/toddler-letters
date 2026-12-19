@@ -76,6 +76,9 @@ const Voice = (() => {
     if (kind === 'intro') return `Let's draw the letter ${L}!`;
     if (kind === 'done') return `You drew the letter ${L}! ${L}, is for ${LETTERS[L].word}!`;
     if (kind === 'say') return `${L}!`;
+    if (kind === 'fun') return LETTERS[L].fun;
+    if (kind === 'next') return 'Now this one!';
+    if (kind === 'cheer') return 'Yay!';
     return { hello: "Hi there! Let's draw some letters!", start_dot: 'Put your finger on the green dot!', follow: 'Follow the dots to the star!',
       next_line: 'Now this one!' }[id] || 'Yay!';
   }
@@ -130,13 +133,29 @@ const Voice = (() => {
   };
 })();
 
+// Variety: draw from a shuffled "bag" of numbered clips (cheer_1, cheer_2, ...), refilling when empty,
+// so every cheer gets its turn and the same one never plays twice in a row.
+const bags = {}, lastPicked = {};
+function pick(prefix, ids) {
+  ids = ids || Object.keys(VOICE.clips).filter((k) => new RegExp(`^${prefix}_\\d+$`).test(k));
+  if (!ids.length) return `${prefix}_1`;
+  let bag = bags[prefix];
+  if (!bag || !bag.length) {
+    bag = bags[prefix] = ids.slice().sort(() => Math.random() - 0.5);
+    if (bag.length > 1 && bag[0] === lastPicked[prefix]) bag.push(bag.shift());
+  }
+  return (lastPicked[prefix] = bag.shift());
+}
+
 // Name-aware phrases: bundled Kokoro clips if they were generated for this name, else the device voice says it.
+const NAME_PRAISE = [(n) => `Woo-hoo, ${n}! You did it!`, (n) => `Great job, ${n}!`, (n) => `Wow, ${n}! You're a superstar!`,
+  (n) => `Hooray for ${n}!`, (n) => `Yippee! ${n} did it!`, (n) => `Hip hip hooray for ${n}!`, (n) => `${n}, you're a drawing rockstar!`,
+  (n) => `High five, ${n}!`, (n) => `Look at that, ${n}! Amazing!`, (n) => `Wowee, ${n}! Super duper!`];
 function praiseItem() {
   const n = childName();
-  const k = 1 + Math.floor(Math.random() * 4);
-  if (!n) return { clip: `praise_${k}` };
-  if (settings.voice === 'bundled' && hasNameClips()) return { clip: `praise_name_${k}` };
-  return { text: [`Woo-hoo, ${n}! You did it!`, `Great job, ${n}!`, `Wow, ${n}! You're a superstar!`, `Hooray for ${n}!`][k - 1] };
+  if (!n) return { clip: pick('praise') };
+  if (settings.voice === 'bundled' && hasNameClips()) return { clip: pick('praise_name') };
+  return { text: NAME_PRAISE[pick('nametext', NAME_PRAISE.map((_, i) => i))](n) };
 }
 function helloItem() {
   const n = childName();
@@ -218,7 +237,7 @@ const Draw = {
     $('#peek').textContent = LETTERS[L].emoji;
     show('draw');
     this.lastActivity = performance.now();
-    Voice.preload([`done_${L}`, `say_${L}`, 'praise_1', 'praise_2', 'praise_3', 'praise_4']);
+    Voice.preload([`done_${L}`, `say_${L}`, `fun_${L}`]);
     Voice.say([{ clip: `intro_${L}` }]).then((ok) => { if (ok && !this.touched && this.letter === L) this.demo(); });
   },
   restart() { Sfx.pop(); this.start(this.letter); },
@@ -312,7 +331,8 @@ const Draw = {
       this.sparks.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 2.4, vy: (Math.random() - 0.5) * 2.4, life: 1, c: rand(COLORS) });
     }
     if (this.cur >= this.strokes.length) return this.finish();
-    Voice.say([{ clip: this.cur === 1 && this.strokes.length > 1 ? 'next_line' : `cheer_${1 + Math.floor(Math.random() * 4)}` }]);
+    // a cheer for every line; on the first one also point to the next line
+    Voice.say(this.cur === 1 ? [{ clip: pick('cheer') }, { clip: pick('next') }] : [{ clip: pick('cheer') }]);
     setTimeout(() => { if (!this.locked && this.idx === 0) this.demo(); }, 700);
   },
 
@@ -468,7 +488,8 @@ const Party = {
     $('#party-letter').textContent = L;
     $('#party-emoji').textContent = info.emoji;
     $('#party-word').innerHTML = `<span style="color:${colorOf(L)}">${info.word[0].toUpperCase()}</span>${info.word.slice(1)}`;
-    $('#party-name').textContent = n ? `Yay, ${n}! 🎉` : 'Yay! 🎉';
+    const hurray = rand(['Yay', 'Woo-hoo', 'Hooray', 'Yippee', 'Wowee']);
+    $('#party-name').textContent = n ? `${hurray}, ${n}! 🎉` : `${hurray}! 🎉`;
     $('#party-buttons').classList.remove('show');
     $('#party-word').classList.remove('show');
     show('party');
@@ -481,8 +502,19 @@ const Party = {
     Voice.say([praiseItem()]).then((ok) => {
       if (!ok) return;
       $('#party-word').classList.add('show');
-      return Voice.say([{ clip: `done_${L}` }]);
+      return Voice.say([{ clip: `done_${L}` }]).then((ok2) => {
+        if (!ok2) return;
+        this.jump(); // the picture hops while it makes its silly sound
+        return Voice.say([{ clip: `fun_${L}` }]);
+      });
     }).then(() => { clearTimeout(t); showButtons(); });
+  },
+  jump() {
+    const e = $('#party-emoji');
+    e.classList.remove('jump'); void e.offsetWidth; e.classList.add('jump');
+    Sfx.boing();
+    const r = e.getBoundingClientRect();
+    this.burst(r.left + r.width / 2, r.top + r.height / 2, 50, LETTERS[this.L].emoji);
   },
   animate(cls) {
     const el = $('#party-letter');
@@ -561,8 +593,9 @@ function wire() {
     Party.burst(e.clientX, e.clientY, 40, LETTERS[Party.L].emoji);
     Voice.say([{ clip: `say_${Party.L}` }]);
   });
-  $('#party-emoji').addEventListener('pointerdown', (e) => {
-    Sfx.pop(); Party.burst(e.clientX, e.clientY, 50, LETTERS[Party.L].emoji);
+  $('#party-emoji').addEventListener('pointerdown', () => {
+    Party.jump();
+    Voice.say([{ clip: `fun_${Party.L}` }]);
   });
 
   // grown-up settings: press and hold the gear for 2 seconds

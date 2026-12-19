@@ -15,7 +15,10 @@ Rebuild every clip (letters, hints, praise) from scratch:
 
     python3 tools/make_voice.py --all
 
-Requirements: Python 3.10+, `pip install kokoro-onnx soundfile`, and ffmpeg for
+Cheers and praise get an excited delivery: Praat (via parselmouth) widens the
+voice's melody and lifts its pitch, the way people talk to excited toddlers.
+
+Requirements: Python 3.10+, `pip install kokoro-onnx soundfile praat-parselmouth`, and ffmpeg for
 small, volume-matched .mp3 files (without ffmpeg, .wav files are written instead).
 The voice model (~350 MB) is downloaded once into tools/voices/.
 """
@@ -36,38 +39,75 @@ ENGINE = "kokoro-v1.0"
 MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 MODEL_FILES = ["kokoro-v1.0.onnx", "voices-v1.0.bin"]
 DEFAULT_VOICE = "af_heart"  # warm, smooth American voice
-SPEED = 0.95  # a touch slower than normal, easy for little ears
+
+# Delivery styles: (Kokoro speed, melody widening, pitch lift). 1.0 = the voice as it is.
+STYLES = {
+    "friendly": (0.95, 1.3, 1.05),  # hints and instructions: warm, a little sing-song
+    "excited": (1.02, 1.75, 1.13),  # cheers and praise: big, bouncy, high
+}
 
 BASE_PHRASES = {
     "hello": "Hi there! Let's draw some letters! Pick a letter!",
     "start_dot": "Put your finger on the green dot!",
     "follow": "Follow the dots, all the way to the star!",
-    "next_line": "Yay! Now this one!",
-    "cheer_1": "Yes!",
-    "cheer_2": "Woo-hoo!",
-    "cheer_3": "Super!",
-    "cheer_4": "Wow!",
-    "praise_1": "Woo-hoo! You did it!",
-    "praise_2": "Great job!",
-    "praise_3": "Hooray! You're a superstar!",
-    "praise_4": "Wow! Amazing!",
 }
 
-NAME_PHRASES = {
-    "hello_name": "Hi {n}! Let's draw some letters!",
-    "praise_name_1": "Woo-hoo, {n}! You did it!",
-    "praise_name_2": "Great job, {n}!",
-    "praise_name_3": "Wow, {n}! You're a superstar!",
-    "praise_name_4": "Hooray for {n}!",
-}
+# Short cheers after each line of a letter, and the "next line" nudge.
+# The game picks among numbered clips at random and never repeats one twice in a row.
+CHEERS = ["Yes!", "Woo-hoo!", "Super!", "Wowee!", "Yippee!", "Awesome!", "Nice one!", "Ka-pow!",
+          "Boom!", "Ta-da!", "High five!", "Look at you go!"]
+NEXT = ["Now this one!", "Next one! Let's go!", "Ooh, now this line!"]
+# Big praise when a whole letter is done (without, and with, the child's name).
+PRAISE = ["Woo-hoo! You did it!", "Great job!", "Hooray! You're a superstar!", "Wow! Amazing!",
+          "Yippee! You did it!", "Hip hip hooray!", "Ka-boom! Awesome drawing!", "Look at that! Fantastic!",
+          "High five! You're a drawing rockstar!", "Wowee! That's beautiful!", "You did it! Hooray!", "Yay! Super duper!"]
+NAME_PRAISE = ["Woo-hoo, {n}! You did it!", "Great job, {n}!", "Wow, {n}! You're a superstar!", "Hooray for {n}!",
+               "Yippee! {n} did it!", "Hip hip hooray for {n}!", "{n}, you're a drawing rockstar!", "High five, {n}!",
+               "Look at that, {n}! Amazing!", "Wowee, {n}! Super duper!"]
+
+for i, t in enumerate(CHEERS, 1):
+    BASE_PHRASES[f"cheer_{i}"] = t
+for i, t in enumerate(NEXT, 1):
+    BASE_PHRASES[f"next_{i}"] = t
+for i, t in enumerate(PRAISE, 1):
+    BASE_PHRASES[f"praise_{i}"] = t
+
+NAME_PHRASES = {"hello_name": "Hi {n}! Let's draw some letters!"}
+for i, t in enumerate(NAME_PRAISE, 1):
+    NAME_PHRASES[f"praise_name_{i}"] = t
+
+EXCITED = ("cheer_", "next_", "praise_", "fun_", "hello")
+
+
+def style_of(cid):
+    return STYLES["excited" if cid.startswith(EXCITED) else "friendly"]
+
+
+def excite(samples, rate, widen, lift):
+    """Widen the melody around its average pitch and lift it (Praat overlap-add resynthesis)."""
+    if widen == 1 and lift == 1:
+        return samples
+    import numpy as np
+    import parselmouth
+    from parselmouth.praat import call
+    snd = parselmouth.Sound(samples.astype(np.float64), rate)
+    m = call(snd, "To Manipulation", 0.01, 75, 600)
+    tier = call(m, "Extract pitch tier")
+    mean = call(tier, "Get mean (curve)", 0, 0)
+    if not mean or mean != mean:  # no voiced sound found
+        return samples
+    call(tier, "Formula", f"{mean * lift} * (self / {mean}) ^ {widen}")
+    call([tier, m], "Replace pitch tier")
+    return call(m, "Get resynthesis (overlap-add)").values[0]
 
 
 def letter_phrases():
     src = (ROOT / "letters.js").read_text(encoding="utf-8")
-    words = dict(re.findall(r"^\s+([A-Z]): \{ word: '([^']+)'", src, re.M))
-    assert len(words) == 26, f"expected 26 letters in letters.js, found {len(words)}"
+    found = re.findall(r"^\s+([A-Z]): \{ word: '([^']+)',\s+emoji: '[^']+',\s+fun: '((?:[^'\\]|\\.)*)'", src, re.M)
+    assert len(found) == 26, f"expected 26 letters with word/emoji/fun in letters.js, found {len(found)}"
     out = {}
-    for L, w in sorted(words.items()):
+    for L, w, fun in sorted(found):
+        out[f"fun_{L}"] = fun.replace("\\'", "'")
         out[f"intro_{L}"] = f"Let's draw the letter {L}!"
         # "A, is for": the comma makes the engine say the letter's name, not "uh".
         out[f"done_{L}"] = f"You drew the letter {L}! {L}, is for {w}!"
@@ -96,16 +136,17 @@ def main():
     args = ap.parse_args()
 
     try:
+        import parselmouth  # noqa: F401
         import soundfile as sf
         from kokoro_onnx import Kokoro
     except ImportError:
-        sys.exit("Kokoro is not installed. Run:  pip install kokoro-onnx soundfile")
+        sys.exit("Missing tools. Run:  pip install kokoro-onnx soundfile praat-parselmouth")
 
     manifest_path = AUDIO / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     voice = args.voice or (manifest.get("voice") if manifest.get("engine") == ENGINE else None) or DEFAULT_VOICE
     # A different engine, voice or file format means every clip must be redone to match.
-    if manifest.get("engine") != ENGINE or manifest.get("voice") != voice:
+    if manifest.get("engine") != ENGINE or manifest.get("voice") != voice or manifest.get("styles") != json.loads(json.dumps(STYLES)):
         args.all = True
     ffmpeg = shutil.which("ffmpeg")
     ext = "mp3" if ffmpeg else "wav"
@@ -128,7 +169,9 @@ def main():
     AUDIO.mkdir(exist_ok=True)
     for i, (cid, text) in enumerate(jobs.items(), 1):
         print(f"[{i}/{len(jobs)}] {cid}: {text}")
-        samples, rate = tts.create(text, voice=voice, speed=SPEED, lang="en-us")
+        speed, widen, lift = style_of(cid)
+        samples, rate = tts.create(text, voice=voice, speed=speed, lang="en-us")
+        samples = excite(samples, rate, widen, lift)
         wav = AUDIO / f"{cid}.wav"
         sf.write(str(wav), samples, rate)
         if ffmpeg:
@@ -139,7 +182,7 @@ def main():
             wav.unlink()
         clips[cid] = text
 
-    manifest = {"ext": ext, "engine": ENGINE, "voice": voice, "name": name,
+    manifest = {"ext": ext, "engine": ENGINE, "voice": voice, "styles": STYLES, "name": name,
                 "nameSpoken": spoken if name else "", "clips": clips}
     manifest_path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
     # A .js copy, so the page can load it straight from disk (file://) with no server.
