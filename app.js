@@ -587,7 +587,13 @@ function wire() {
   ['input', 'change'].forEach((t) => dlg.addEventListener(t, save));
   dlg.addEventListener('close', () => { save(); showName(); });
   tap('#set-test', () => { save(); Sfx.unlock(); Voice.say([praiseItem(), { clip: 'done_A' }]); });
-  tap('#set-reset', () => { if (confirm('Clear all the stars?')) { stars = {}; store.set('stars', stars); buildGrid(); } });
+  let resetArmed = null; // tap twice to confirm (pop-up dialogs are blocked in some browsers/frames)
+  tap('#set-reset', () => {
+    const b = $('#set-reset');
+    if (!resetArmed) { b.textContent = 'Tap again to clear'; resetArmed = setTimeout(() => { resetArmed = null; b.textContent = 'Clear stars'; }, 3000); return; }
+    clearTimeout(resetArmed); resetArmed = null;
+    stars = {}; store.set('stars', stars); buildGrid(); b.textContent = 'Stars cleared ✓';
+  });
   tap('#set-full', () => {
     const d = document.documentElement;
     (document.fullscreenElement ? document.exitFullscreen() : (d.requestFullscreen || d.webkitRequestFullscreen).call(d))?.catch?.(() => {});
