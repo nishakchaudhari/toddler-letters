@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffd84d">
+<title>Letter Doodles</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 1. Start: one big button (browsers only allow sound after a tap) -->
+<section id="start" class="screen active">
+  <div class="sky"><span>☁️</span><span>☁️</span><span>☁️</span></div>
+  <h1 class="title" aria-label="Letter Doodles">
+    <span>L</span><span>e</span><span>t</span><span>t</span><span>e</span><span>r</span>
+    <br><span>D</span><span>o</span><span>o</span><span>d</span><span>l</span><span>e</span><span>s</span>
+  </h1>
+  <p id="hello-name" class="hello-name"></p>
+  <button id="play" class="big-round play" aria-label="Play">▶</button>
+</section>
+
+<!-- 2. Pick a letter -->
+<section id="home" class="screen">
+  <div id="grid" class="grid"></div>
+  <button id="gear" class="gear" aria-label="Grown-ups: press and hold for settings">
+    <svg viewBox="0 0 36 36"><circle class="ring" cx="18" cy="18" r="16"/></svg><span>⚙️</span>
+  </button>
+</section>
+
+<!-- 3. Draw -->
+<section id="draw" class="screen">
+  <canvas id="guide"></canvas>
+  <canvas id="ink"></canvas>
+  <div class="topbar">
+    <button id="btn-home" class="tool" aria-label="Back to letters">🏠</button>
+    <div id="strokes" class="stroke-dots"></div>
+    <div class="right">
+      <button id="btn-show" class="tool" aria-label="Show me">👆</button>
+      <button id="btn-again" class="tool" aria-label="Start over">🔄</button>
+    </div>
+  </div>
+  <div id="peek" class="peek"></div>
+</section>
+
+<!-- 4. Party! -->
+<section id="party" class="screen">
+  <canvas id="confetti"></canvas>
+  <div class="party-stage">
+    <div id="party-name" class="party-name"></div>
+    <div class="party-row">
+      <div id="party-letter" class="party-letter">A</div>
+      <div id="party-emoji" class="party-emoji">🍎</div>
+    </div>
+    <div id="party-word" class="party-word">apple</div>
+  </div>
+  <div id="party-buttons" class="party-buttons">
+    <button id="p-home" class="big-round small" aria-label="Letters">🏠</button>
+    <button id="p-again" class="big-round small" aria-label="Draw it again">🔄</button>
+    <button id="p-next" class="big-round" aria-label="Next letter">▶</button>
+  </div>
+</section>
+
+<!-- Grown-up settings (press and hold the gear) -->
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Grown-up settings</h2>
+    <label>Child's name
+      <input id="set-name" type="text" autocomplete="off" placeholder="e.g. Leo">
+    </label>
+    <p id="name-note" class="note"></p>
+    <label>Voice
+      <select id="set-voice">
+        <option value="piper">Piper (open-source, works offline)</option>
+        <option value="device">This device's built-in voice</option>
+      </select>
+    </label>
+    <label>Help level
+      <select id="set-help">
+        <option value="easy">Extra easy: very wide lines</option>
+        <option value="normal">Normal</option>
+        <option value="tricky">Tricky: stay close to the line</option>
+      </select>
+    </label>
+    <label class="row"><input id="set-sounds" type="checkbox" checked> Sound effects</label>
+    <div class="buttons">
+      <button type="button" id="set-test">🔊 Test voice</button>
+      <button type="button" id="set-reset">Clear stars</button>
+      <button type="button" id="set-full">Full screen</button>
+      <button value="close" class="primary">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="audio/manifest.js"></script>
+<script src="letters.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
