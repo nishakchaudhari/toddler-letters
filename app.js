@@ -15,7 +15,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('ld.' + k, JSON.stringify(v)); } catch {} },
 };
 const VOICE = window.VOICE || { ext: 'mp3', clips: {}, name: '' };
-const settings = Object.assign({ name: '', voice: 'piper', help: 'easy', sounds: true }, store.get('settings', {}));
+const settings = Object.assign({ name: '', voice: 'bundled', help: 'easy', sounds: true }, store.get('settings', {}));
+if (settings.voice === 'piper') settings.voice = 'bundled'; // older saved setting
 let stars = store.get('stars', {});
 const norm = (s) => (s || '').trim().toLowerCase();
 const childName = () => (settings.name || VOICE.name || '').trim();
@@ -75,7 +76,7 @@ const Voice = (() => {
     if (kind === 'intro') return `Let's draw the letter ${L}!`;
     if (kind === 'done') return `You drew the letter ${L}! ${L}, is for ${LETTERS[L].word}!`;
     if (kind === 'say') return `${L}!`;
-    return { hello: "Hi! Let's draw letters!", start_dot: 'Start at the green dot!', follow: 'Follow the dots to the star!',
+    return { hello: "Hi there! Let's draw some letters!", start_dot: 'Put your finger on the green dot!', follow: 'Follow the dots to the star!',
       next_line: 'Now this one!' }[id] || 'Yay!';
   }
 
@@ -108,8 +109,8 @@ const Voice = (() => {
   }
   async function one(it, g) {
     if (g !== gen) return;
-    const usePiper = settings.voice === 'piper' && it.clip && VOICE.clips[it.clip];
-    if (usePiper && (await playClip(it.clip, g))) return;
+    const useClip = settings.voice === 'bundled' && it.clip && VOICE.clips[it.clip];
+    if (useClip && (await playClip(it.clip, g))) return;
     await speakText(textOf(it), g);
   }
   return {
@@ -122,26 +123,26 @@ const Voice = (() => {
       return g === gen;
     },
     preload(ids) {
-      if (settings.voice !== 'piper') return;
+      if (settings.voice !== 'bundled') return;
       ids.forEach((id) => { if (VOICE.clips[id] && !cache[id]) { const a = new Audio(`audio/${id}.${VOICE.ext}`); a.preload = 'auto'; cache[id] = a; } });
     },
     warmUp() { if (synth) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } },
   };
 })();
 
-// Name-aware phrases: Piper clips if they were generated for this name, else the device voice says it.
+// Name-aware phrases: bundled Kokoro clips if they were generated for this name, else the device voice says it.
 function praiseItem() {
   const n = childName();
   const k = 1 + Math.floor(Math.random() * 4);
   if (!n) return { clip: `praise_${k}` };
-  if (settings.voice === 'piper' && hasNameClips()) return { clip: `praise_name_${k}` };
-  return { text: [`Yay, ${n}! You did it!`, `Great job, ${n}!`, `Wow, ${n}! You're a superstar!`, `Hooray for ${n}!`][k - 1] };
+  if (settings.voice === 'bundled' && hasNameClips()) return { clip: `praise_name_${k}` };
+  return { text: [`Woo-hoo, ${n}! You did it!`, `Great job, ${n}!`, `Wow, ${n}! You're a superstar!`, `Hooray for ${n}!`][k - 1] };
 }
 function helloItem() {
   const n = childName();
   if (!n) return { clip: 'hello' };
-  if (settings.voice === 'piper' && hasNameClips()) return { clip: 'hello_name' };
-  return { text: `Hi ${n}! Let's draw letters!` };
+  if (settings.voice === 'bundled' && hasNameClips()) return { clip: 'hello_name' };
+  return { text: `Hi ${n}! Let's draw some letters!` };
 }
 
 /* ------------------------------------------------------------------ screens */
@@ -617,8 +618,8 @@ function nameNote() {
   const n = $('#set-name').value.trim(), el = $('#name-note');
   const safe = n.replace(/[^\p{L}\p{N} '\-]/gu, '');
   if (!n) el.textContent = 'Used to cheer them on: "Yay, Leo! You did it!"';
-  else if (norm(VOICE.name) === norm(n) && VOICE.clips.praise_name_1) el.innerHTML = `✓ The Piper voice already knows how to say “${safe}”.`;
-  else el.innerHTML = `The device voice will say the name for now. To hear it in the Piper voice, run this in the project folder, then reload:<br><code>python3 tools/make_voice.py --name "${safe}"</code>`;
+  else if (norm(VOICE.name) === norm(n) && VOICE.clips.praise_name_1) el.innerHTML = `✓ The game's voice already knows how to say “${safe}”.`;
+  else el.innerHTML = `The device voice will say the name for now. To hear it in the game's own voice, run this in the project folder, then reload:<br><code>python3 tools/make_voice.py --name "${safe}"</code>`;
 }
 function showName() {
   const n = childName();

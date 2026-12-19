@@ -21,16 +21,16 @@ On iPad/Android, use "Add to Home Screen" for a full-screen, app-like experience
 ## Add your child's name
 
 1. On the letter screen, **press and hold the ⚙️ gear for 2 seconds** (toddlers won't hold that long) and type the name.
-2. For the name to be spoken in the same open-source Piper voice as everything else, run this once:
+2. For the name to be spoken in the same voice as everything else, run this once:
 
    ```bash
-   pip install piper-tts        # one time
+   pip install kokoro-onnx soundfile        # one time
    python3 tools/make_voice.py --name "Leo"
    ```
 
    If the name sounds wrong, spell it the way it sounds: `--name "Siobhan" --say "Shiv awn"`.
 
-Until you run step 2, the device's built-in voice says the name and Piper says everything else.
+Until you run step 2, the device's built-in voice says the name and the game's voice says everything else.
 
 ## How it plays
 
@@ -43,8 +43,8 @@ Until you run step 2, the device's built-in voice says the name and Piper says e
 
 ## Voice and credits
 
-- Speech is pre-generated with **[Piper](https://github.com/rhasspy/piper)** (MIT), an open-source neural text-to-speech engine, using the **LibriTTS** voice model (CC BY 4.0, speaker 585, picked for a bright, friendly pitch). All the clips live in `audio/` (about 1.2 MB), so no internet is needed while playing.
-- To try another voice: `python3 tools/make_voice.py --speaker 315` (any number 0–903). This regenerates every clip.
+- Speech is pre-generated with **[Kokoro](https://github.com/hexgrad/kokoro)** (Apache 2.0), an open-source neural text-to-speech model, using its warm **"Heart"** voice (`af_heart`) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT). All the clips live in `audio/` (about 1.1 MB), so no internet is needed while playing.
+- To try another voice: `python3 tools/make_voice.py --voice af_aoede` (others include `af_jessica`, `bf_alice`, `am_puck`). This regenerates every clip.
 - Sound effects are synthesized live in the browser with the Web Audio API, so there are no sound files.
 - Emoji are drawn by your device's emoji font.
 
@@ -55,8 +55,8 @@ index.html          screens: start, letter picker, drawing, celebration, setting
 style.css           all the look and the animations
 app.js              drawing engine, voice, sound effects, celebration
 letters.js          the shape of every letter (strokes on a 100×100 grid) + word & emoji
-audio/              Piper voice clips + manifest.js (list of clips, child's name)
-tools/make_voice.py regenerates the clips / adds a name (downloads the voice model once, ~130 MB)
+audio/              Kokoro voice clips + manifest.js (list of clips, child's name)
+tools/make_voice.py regenerates the clips / adds a name (downloads the voice model once, ~350 MB)
 ```
 
 To change a word or picture (e.g. "B is for ball ⚽"), edit `letters.js`, then run `python3 tools/make_voice.py --all` so the voice matches.
