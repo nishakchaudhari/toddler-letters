@@ -4,19 +4,22 @@ A tracing game for toddlers. Your child picks a letter, follows the green dot al
 
 There's no login, no server, no ads and no tracking, and it works offline. It's just files.
 
-## Run it
+## Play on a phone or iPad
 
-**Easiest:** double-click `index.html`, and it opens in your browser.
+The game runs on your computer and opens on the phone or iPad over your home Wi-Fi. Nothing goes to the internet.
 
-**On a tablet or phone** (recommended for little fingers): serve the folder on your Wi-Fi and open it from the tablet:
+1. On the computer, double-click **`Start Letter Doodles.command`** (Mac) or **`Start Letter Doodles.bat`** (Windows).
+   A page with a QR code opens.
+2. On the phone or iPad (same Wi-Fi), open the **Camera**, point it at the QR code and tap the link.
+3. Play! Keep the "Start Letter Doodles" window open on the computer while playing. Close it to stop.
 
-```bash
-cd toddler-letters
-python3 -m http.server 8000
-# then on the tablet: http://<your-computer's-IP>:8000
-```
-
-On iPad/Android, use "Add to Home Screen" for a full-screen, app-like experience. In the grown-up settings, there's also a **Full screen** button.
+Good to know:
+- It needs **Python 3** on the computer. Macs offer to install it the first time; on Windows, get it from [python.org](https://www.python.org/downloads/). On Linux, run `python3 tools/serve.py`.
+- If the computer asks whether to allow incoming connections for Python, click **Allow**. Otherwise the tablet can't reach it.
+- On a Mac, if a downloaded copy won't open with a double-click, right-click the file and choose **Open** once.
+- The address stays the same while your Wi-Fi doesn't change, so you can bookmark it on the tablet.
+- **Keep a toddler in the game:** on iPad/iPhone, turn on Guided Access (Settings → Accessibility → Guided Access), then triple-click the side or home button while the game is open. On Android, use Screen pinning.
+- To play on the computer itself, just double-click `index.html`.
 
 ## Add your child's name
 
@@ -53,12 +56,15 @@ Until you run step 2, the device's built-in voice says the name and the game's v
 ## Files
 
 ```
+Start Letter Doodles.command / .bat   double-click to play on a phone or iPad (runs tools/serve.py)
 index.html          screens: start, letter picker, drawing, celebration, settings
 style.css           all the look and the animations
 app.js              drawing engine, voice, sound effects, celebration
 letters.js          the shape of every letter (strokes on a 100×100 grid) + word & emoji
 audio/              Kokoro voice clips + manifest.js (list of clips, child's name)
 tools/make_voice.py regenerates the clips / adds a name (downloads the voice model once, ~350 MB)
+tools/serve.py      the tiny Wi-Fi server behind "Start Letter Doodles" (Python standard library only)
+tools/connect.html  the "scan to play" QR page; tools/qrcode.js draws the code (Kazuhiko Arase, MIT)
 ```
 
 To change a word, picture or silly sound (e.g. "B is for ball ⚽", fun: 'Bounce, bounce!'), edit `letters.js`, then run `python3 tools/make_voice.py --all` so the voice matches.

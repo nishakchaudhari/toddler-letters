@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letter Doodles: scan to play</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #faf5ec; color: #2f3a56;
+         font: 18px/1.5 "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: auto minmax(0, 420px); gap: 48px; align-items: center; padding: 32px; }
+  #qr { background: #fff; padding: 20px; border-radius: 28px; box-shadow: 0 8px 0 #e7dfd0; line-height: 0; }
+  #qr svg { width: min(70vw, 340px); height: auto; }
+  h1 { font-size: 44px; line-height: 1.05; margin: 0 0 18px; }
+  h1 span { color: #ee9c7e; }
+  ol { padding-left: 1.3em; margin: 0 0 20px; }
+  li { margin: 6px 0; }
+  .url { display: inline-block; font-size: 22px; font-weight: 700; background: #fff; padding: 8px 14px; border-radius: 12px;
+         border: 2px solid #e7dfd0; user-select: all; }
+  .small { font-size: 15px; color: #5f6880; }
+  a { color: #4e8a6b; font-weight: 700; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; justify-items: center; text-align: left; gap: 24px; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="qr" aria-label="QR code for the game's address"></div>
+  <div>
+    <h1>Scan to play <span>Letter&nbsp;Doodles</span></h1>
+    <ol>
+      <li>Make sure the phone or iPad is on the <b>same Wi-Fi</b> as this computer.</li>
+      <li>Open its <b>Camera</b> and point it at the code.</li>
+      <li>Tap the link that pops up. The game opens in the browser.</li>
+    </ol>
+    <p>Or type this into the browser on the tablet:<br><span class="url" id="url"></span></p>
+    <p class="small">Keep the “Start Letter Doodles” window open while playing. If the tablet can’t connect, allow
+      Python through this computer’s firewall when asked. <a href="/">Play here on this computer instead</a>.</p>
+  </div>
+</main>
+<script src="qrcode.js"></script>
+<script>
+{
+  const url = new URLSearchParams(location.search).get('url') || location.origin + '/';
+  document.getElementById('url').textContent = url;
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+}
+</script>
+</body>
+</html>

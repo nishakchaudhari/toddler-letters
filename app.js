@@ -27,8 +27,10 @@ const hasNameClips = () => !!childName() && norm(VOICE.name) === norm(childName(
 const Sfx = (() => {
   let ctx = null;
   const unlock = () => {
+    // iOS 17+: play through the speaker even when the ring/silent switch is on
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   };
   function tone(freq, dur = 0.15, { type = 'sine', vol = 0.18, at = 0, slide = 0 } = {}) {
     if (!ctx || !settings.sounds) return;
@@ -44,6 +46,7 @@ const Sfx = (() => {
   const NOTES = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5];
   return {
     unlock,
+    get ctx() { return ctx; },
     pop: () => tone(660, 0.12, { type: 'triangle', slide: 500, vol: 0.2 }),
     tick: (f) => tone(NOTES[Math.min(7, Math.floor(f * 8))], 0.07, { type: 'sine', vol: 0.07 }),
     bloop: () => tone(330, 0.22, { type: 'sine', slide: -120, vol: 0.12 }),
@@ -59,7 +62,6 @@ const Sfx = (() => {
 
 /* ------------------------------------------------------------------ voice */
 const Voice = (() => {
-  const cache = {};
   let gen = 0, current = null;
   const synth = window.speechSynthesis;
   let deviceVoice = null;
@@ -95,21 +97,56 @@ const Voice = (() => {
       if (g === gen) synth.speak(u); else done();
     });
   }
-  function playClip(id, g) {
+  // Clips play through the same Web Audio context as the sound effects. iPhone/iPad only allow sound
+  // that starts right after a tap; once the first tap unlocks the context, every later clip can play.
+  // Opened straight from disk (file://), fetch() is not allowed, so one shared <audio> element is used.
+  const url = (id) => `audio/${id}.${VOICE.ext || 'mp3'}` + (VOICE.version ? `?v=${VOICE.version}` : '');
+  const canFetch = /^https?:/.test(location.protocol);
+  const buffers = {};
+  const player = new Audio();
+  function load(id) {
+    const ctx = Sfx.ctx;
+    if (!canFetch || !ctx) return Promise.reject(new Error('no web audio'));
+    return (buffers[id] = buffers[id] || fetch(url(id))
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((ab) => new Promise((ok, bad) => ctx.decodeAudioData(ab, ok, bad)))
+      .catch((e) => { delete buffers[id]; throw e; }));
+  }
+  function playBuffer(buf, g) {
     return new Promise((done) => {
-      let a = cache[id];
-      if (!a) { a = cache[id] = new Audio(`audio/${id}.${VOICE.ext || 'mp3'}`); a.preload = 'auto'; }
+      const ctx = Sfx.ctx;
+      if (g !== gen) return done(true);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      const t = setTimeout(() => done(true), buf.duration * 1000 + 1500); // if 'ended' never comes
+      src.onended = () => { clearTimeout(t); done(true); };
+      current = { pause() { try { src.stop(); } catch {} } };
+      src.start();
+    });
+  }
+  function playElement(id, g) {
+    return new Promise((done) => {
+      const a = player;
       current = a;
       let settled = false;
       const finish = (ok) => { if (settled) return; settled = true; clearTimeout(t); a.onended = a.onerror = null; done(ok); };
       const t = setTimeout(() => finish(true), 9000);
       a.onended = () => finish(true);
       a.onerror = () => finish(false);
-      try { a.currentTime = 0; } catch {}
       if (g !== gen) return finish(true);
+      a.src = url(id);
       const p = a.play();
       if (p && p.catch) p.catch(() => finish(false));
     });
+  }
+  async function playClip(id, g) {
+    const ctx = Sfx.ctx;
+    if (canFetch && ctx) {
+      if (ctx.state !== 'running') { try { await ctx.resume(); } catch {} }
+      try { return await playBuffer(await load(id), g); } catch {}
+    }
+    return playElement(id, g);
   }
   async function one(it, g) {
     if (g !== gen) return;
@@ -128,9 +165,14 @@ const Voice = (() => {
     },
     preload(ids) {
       if (settings.voice !== 'bundled') return;
-      ids.forEach((id) => { if (VOICE.clips[id] && !cache[id]) { const a = new Audio(`audio/${id}.${VOICE.ext}`); a.preload = 'auto'; cache[id] = a; } });
+      ids.forEach((id) => { if (VOICE.clips[id]) load(id).catch(() => {}); });
     },
-    warmUp() { if (synth) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } },
+    /** Call from a tap: unlocks speech and the shared <audio> element on iPhone/iPad. */
+    warmUp() {
+      if (synth) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); }
+      player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      const p = player.play(); if (p && p.catch) p.catch(() => {});
+    },
   };
 })();
 
@@ -636,6 +678,7 @@ function wire() {
 
   addEventListener('resize', () => { if (Draw.running) { Draw.layout(); Draw.clearInk(); } });
   addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('pointerdown', () => Sfx.unlock(), true); // iOS pauses sound in the background
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // iOS pinch
   document.addEventListener('dblclick', (e) => e.preventDefault());
 }
@@ -662,3 +705,4 @@ function showName() {
 
 wire();
 showName();
+

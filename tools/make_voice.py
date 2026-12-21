@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -189,7 +190,8 @@ def main():
             wav.unlink()
         clips[cid] = text
 
-    manifest = {"ext": ext, "engine": ENGINE, "voice": voice, "styles": STYLES, "name": name,
+    # "version" changes on every run, so installed copies of the game fetch the new clips instead of cached ones.
+    manifest = {"ext": ext, "engine": ENGINE, "voice": voice, "styles": STYLES, "version": int(time.time()), "name": name,
                 "nameSpoken": spoken if name else "", "clips": clips}
     manifest_path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
     # A .js copy, so the page can load it straight from disk (file://) with no server.
