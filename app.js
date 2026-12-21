@@ -3,9 +3,13 @@
 
 const $ = (s) => document.querySelector(s);
 const ABC = Object.keys(LETTERS);
+const NUMS = Object.keys(NUMBERS).sort((a, b) => a - b); // '0' ... '10'
+const SHAPES = Object.assign({}, LETTERS, NUMBERS);
+const isNum = (k) => k in NUMBERS;
+const setOf = (k) => (isNum(k) ? NUMS : ABC);
 // calm, muted accents: coral, mustard, sage, dusty blue, lavender, rose, teal, clay
 const COLORS = ['#ee9c7e', '#ddb04a', '#7fb08f', '#7fa6c8', '#a99bd0', '#e3a1a8', '#6fb3b0', '#d4896a'];
-const colorOf = (L) => COLORS[ABC.indexOf(L) % COLORS.length];
+const colorOf = (L) => COLORS[setOf(L).indexOf(L) % COLORS.length];
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -76,10 +80,18 @@ const Voice = (() => {
   const textOf = (it) => it.text || VOICE.clips[it.clip] || fallbackText(it.clip);
   function fallbackText(id = '') {
     const [kind, L] = id.split('_');
+    if (kind === 'count') return `${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][L]}!`;
+    if (isNum(L)) {
+      const w = NUMBERS[L].word;
+      if (kind === 'intro') return `Let's draw the number ${w}!`;
+      if (kind === 'done') return `You drew the number ${w}!`;
+      if (kind === 'say') return `${w}!`;
+      if (kind === 'fun') return NUMBERS[L].fun;
+    }
     if (kind === 'intro') return `Let's draw the letter ${L}!`;
     if (kind === 'done') return `You drew the letter ${L}! ${L}, is for ${LETTERS[L].word}!`;
     if (kind === 'say') return `${L}!`;
-    if (kind === 'fun') return LETTERS[L].fun;
+    if (kind === 'fun') return SHAPES[L].fun;
     if (kind === 'next') return 'Now this one!';
     if (kind === 'cheer') return 'Yay!';
     return { hello: "Hi there! Let's draw some letters!", start_dot: 'Put your finger on the green dot!', follow: 'Follow the dots to the star!',
@@ -125,12 +137,20 @@ const Voice = (() => {
       src.start();
     });
   }
+  let pending = null; // finishes the clip that is on the shared <audio> element right now
   function playElement(id, g) {
     return new Promise((done) => {
+      if (pending) pending(true); // a new clip replaces the old one, which is then over
       const a = player;
       current = a;
       let settled = false;
-      const finish = (ok) => { if (settled) return; settled = true; clearTimeout(t); a.onended = a.onerror = null; done(ok); };
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true; clearTimeout(t);
+        if (pending === finish) { pending = null; a.onended = a.onerror = null; } // never touch a newer clip's handlers
+        done(ok);
+      };
+      pending = finish;
       const t = setTimeout(() => finish(true), 9000);
       a.onended = () => finish(true);
       a.onerror = () => finish(false);
@@ -155,7 +175,7 @@ const Voice = (() => {
     await speakText(textOf(it), g);
   }
   return {
-    stop() { gen++; if (current) { current.pause(); current = null; } if (synth) synth.cancel(); },
+    stop() { gen++; if (current) { current.pause(); current = null; } if (pending) pending(true); if (synth) synth.cancel(); },
     /** say([{clip:'intro_A'}, {text:'Yay Leo!'}]) — replaces whatever is being said. */
     async say(items) {
       this.stop();
@@ -214,16 +234,19 @@ function show(id) {
   if (Draw.running) Draw.loop();
 }
 
+let homeTab = store.get('tab', 'abc'); // 'abc' or '123'
 function buildGrid() {
   const g = $('#grid');
   g.innerHTML = '';
-  ABC.forEach((L, i) => {
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === homeTab));
+  g.classList.toggle('nums', homeTab === '123');
+  (homeTab === '123' ? NUMS : ABC).forEach((L, i) => {
     const b = document.createElement('button');
-    b.className = 'tile';
+    b.className = 'tile' + (L.length > 1 ? ' wide' : '');
     b.textContent = L;
     b.style.background = colorOf(L);
     b.style.animationDelay = i * 0.025 + 's';
-    b.setAttribute('aria-label', 'Letter ' + L);
+    b.setAttribute('aria-label', (isNum(L) ? 'Number ' : 'Letter ') + L);
     if (stars[L]) { const s = document.createElement('span'); s.className = 'star'; s.textContent = '⭐'; b.appendChild(s); }
     b.onclick = () => { Sfx.pop(); Draw.start(L); };
     g.appendChild(b);
@@ -270,14 +293,14 @@ const Draw = {
 
   start(L) {
     this.letter = L;
-    this.strokes = LETTERS[L].strokes.map((s) => sampleStroke(s, 1));
+    this.strokes = SHAPES[L].strokes.map((s) => sampleStroke(s, 1));
     this.cur = 0; this.idx = 0; this.locked = false; this.misses = 0; this.touched = false;
     this.sparks = []; this.ghost = null; this.pointer = null;
     this.color = colorOf(L);
     this.layout();
     this.clearInk();
     this.renderDots();
-    $('#peek').textContent = LETTERS[L].emoji;
+    $('#peek').textContent = SHAPES[L].emoji;
     show('draw');
     this.lastActivity = performance.now();
     Voice.preload([`done_${L}`, `say_${L}`, `fun_${L}`]);
@@ -526,11 +549,15 @@ const Party = {
   confetti: [], raf: null,
   ANIMS: ['bounce', 'spin', 'jelly', 'rocket', 'grow'],
   show(L) {
-    const info = LETTERS[L], n = childName();
+    const info = SHAPES[L], n = childName(), num = isNum(L);
     this.L = L;
+    const showId = (this.showId = (this.showId || 0) + 1); // a newer celebration cancels this one
+    $('#party').classList.toggle('number', num);
     $('#party-letter').textContent = L;
-    $('#party-emoji').textContent = info.emoji;
-    $('#party-word').innerHTML = `<span style="color:${colorOf(L)}">${info.word[0].toUpperCase()}</span>${info.word.slice(1)}`;
+    $('#party-emoji').textContent = num ? (L === '0' ? '🍽️' : '') : info.emoji;
+    $('#party-count').innerHTML = '';
+    $('#party-word').innerHTML = num ? info.word
+      : `<span style="color:${colorOf(L)}">${info.word[0].toUpperCase()}</span>${info.word.slice(1)}`;
     const hurray = rand(['Yay', 'Woo-hoo', 'Hooray', 'Yippee', 'Wowee']);
     $('#party-name').textContent = n ? `${hurray}, ${n}! 🎉` : `${hurray}! 🎉`;
     $('#party-buttons').classList.remove('show');
@@ -540,24 +567,40 @@ const Party = {
     $('#party-emoji').classList.add('dance');
     this.burst(innerWidth / 2, innerHeight * 0.45, 160, info.emoji);
     setTimeout(() => this.rain(info.emoji), 700);
-    const showButtons = () => $('#party-buttons').classList.add('show');
-    const t = setTimeout(showButtons, 4500);
-    Voice.say([praiseItem()]).then((ok) => {
-      if (!ok) return;
+    const showButtons = () => { if (showId === this.showId) $('#party-buttons').classList.add('show'); };
+    const t = setTimeout(showButtons, num ? 6000 + +L * 900 : 4500); // in case the voice never finishes
+    (async () => {
+      if (!(await Voice.say([praiseItem()]))) return;
       $('#party-word').classList.add('show');
-      return Voice.say([{ clip: `done_${L}` }]).then((ok2) => {
-        if (!ok2) return;
-        this.jump(); // the picture hops while it makes its silly sound
-        return Voice.say([{ clip: `fun_${L}` }]);
-      });
-    }).then(() => { clearTimeout(t); showButtons(); });
+      if (!(await Voice.say([{ clip: `done_${L}` }]))) return;
+      // numbers: the pictures pop in one by one while the voice counts "One! Two! Three!"
+      for (let i = 1; num && i <= +L; i++) {
+        if (showId !== this.showId) return;
+        this.addCountItem(i);
+        if (!(await Voice.say([{ clip: `count_${i}` }]))) return;
+      }
+      this.jump(); // the picture(s) hop while it makes its silly sound
+      await Voice.say([{ clip: `fun_${L}` }]);
+    })().then(() => { if (showId === this.showId) { clearTimeout(t); showButtons(); } });
+  },
+  addCountItem(i) {
+    const el = document.createElement('button');
+    el.className = 'count-item';
+    el.textContent = SHAPES[this.L].emoji;
+    el.setAttribute('aria-label', String(i));
+    el.addEventListener('pointerdown', () => { // tap a picture: it says its number
+      el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
+      Sfx.pop(); Voice.say([{ clip: `count_${i}` }]);
+    });
+    $('#party-count').appendChild(el);
+    Sfx.tick(Math.min(0.99, i / 10));
   },
   jump() {
-    const e = $('#party-emoji');
-    e.classList.remove('jump'); void e.offsetWidth; e.classList.add('jump');
+    const items = isNum(this.L) && this.L !== '0' ? [...document.querySelectorAll('.count-item')] : [$('#party-emoji')];
+    items.forEach((e, k) => setTimeout(() => { e.classList.remove('jump'); void e.offsetWidth; e.classList.add('jump'); }, k * 60));
     Sfx.boing();
-    const r = e.getBoundingClientRect();
-    this.burst(r.left + r.width / 2, r.top + r.height / 2, 50, LETTERS[this.L].emoji);
+    const r = (items[0] || $('#party-emoji')).getBoundingClientRect();
+    this.burst(r.left + r.width / 2, r.top + r.height / 2, 50, SHAPES[this.L].emoji);
   },
   animate(cls) {
     const el = $('#party-letter');
@@ -630,12 +673,15 @@ function wire() {
   // party
   tap('#p-home', () => { Sfx.pop(); goHome(); });
   tap('#p-again', () => { Sfx.pop(); Draw.start(Party.L); });
-  tap('#p-next', () => { Sfx.pop(); Draw.start(ABC[(ABC.indexOf(Party.L) + 1) % ABC.length]); });
+  tap('#p-next', () => { Sfx.pop(); const set = setOf(Party.L); Draw.start(set[(set.indexOf(Party.L) + 1) % set.length]); });
   $('#party-letter').addEventListener('pointerdown', (e) => {
     Sfx.boing(); Party.animate('tap');
-    Party.burst(e.clientX, e.clientY, 40, LETTERS[Party.L].emoji);
+    Party.burst(e.clientX, e.clientY, 40, SHAPES[Party.L].emoji);
     Voice.say([{ clip: `say_${Party.L}` }]);
   });
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+    Sfx.pop(); homeTab = t.dataset.tab; store.set('tab', homeTab); buildGrid();
+  }));
   $('#party-emoji').addEventListener('pointerdown', () => {
     Party.jump();
     Voice.say([{ clip: `fun_${Party.L}` }]);

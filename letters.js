@@ -70,3 +70,18 @@ function sampleStroke(segments, step = 1) {
   }
   return pts;
 }
+
+// Numbers 0-10. `emoji` is what gets counted in the celebration ("One! Two! Three! Three ducks!").
+const NUMBERS = {
+  '0':  { word: 'zero',  emoji: '🍪', fun: 'Zero cookies! All gone! Yum, yum!', strokes: [[C(50, 50, 26, 40, -90, -450)]] },
+  '1':  { word: 'one',   emoji: '☀️', fun: 'One big, sunny sun!', strokes: [[L(36, 24, 54, 10), L(54, 10, 54, 90)]] },
+  '2':  { word: 'two',   emoji: '🐦', fun: 'Two little birds! Tweet, tweet!', strokes: [[C(50, 32, 22, 22, -160, 30), L(69, 43, 28, 90), L(28, 90, 74, 90)]] },
+  '3':  { word: 'three', emoji: '🦆', fun: 'Three ducks! Quack, quack!', strokes: [[C(48, 30, 22, 20, -160, 90), C(48, 70, 24, 20, -90, 160)]] },
+  '4':  { word: 'four',  emoji: '🐸', fun: 'Four frogs! Ribbit, ribbit!', strokes: [[L(52, 10, 22, 62), L(22, 62, 78, 62)], [L(62, 10, 62, 90)]] },
+  '5':  { word: 'five',  emoji: '🍓', fun: 'Five strawberries! Yummy!', strokes: [[L(32, 10, 30, 46), C(48, 64, 24, 26, -140, 150)], [L(32, 10, 70, 10)]] },
+  '6':  { word: 'six',   emoji: '🐝', fun: 'Six bees! Buzz, buzz, buzz!', strokes: [[C(56, 50, 26, 40, -70, -180), L(30, 50, 30, 68), C(52, 68, 22, 22, 180, -180)]] },
+  '7':  { word: 'seven', emoji: '🐞', fun: 'Seven ladybugs! Crawl, crawl!', strokes: [[L(24, 10, 76, 10), L(76, 10, 42, 90)]] },
+  '8':  { word: 'eight', emoji: '🐠', fun: 'Eight fish! Splish, splash!', strokes: [[C(50, 29, 19, 19, -90, -450)], [C(50, 69, 23, 21, -90, 270)]] },
+  '9':  { word: 'nine',  emoji: '🎈', fun: 'Nine balloons! Pop, pop, pop!', strokes: [[C(48, 32, 20, 22, 0, -360), L(68, 32, 66, 90)]] },
+  '10': { word: 'ten',   emoji: '🦋', fun: 'Ten butterflies! Flutter, flutter!', strokes: [[L(16, 24, 28, 10), L(28, 10, 28, 90)], [C(66, 50, 22, 40, -90, -450)]] },
+};

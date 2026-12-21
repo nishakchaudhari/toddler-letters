@@ -79,7 +79,7 @@ NAME_PHRASES = {"hello_name": "Hi {n}! Let's draw some letters!"}
 for i, t in enumerate(NAME_PRAISE, 1):
     NAME_PHRASES[f"praise_name_{i}"] = t
 
-EXCITED = ("cheer_", "next_", "praise_", "fun_", "hello")
+EXCITED = ("cheer_", "next_", "praise_", "fun_", "hello", "count_")
 
 
 def style_of(cid):
@@ -120,6 +120,24 @@ def letter_phrases():
         # "A, is for": the comma makes the engine say the letter's name, not "uh".
         out[f"done_{L}"] = f"You drew the letter {L}! {L}, is for {w}!"
         out[f"say_{L}"] = f"{L}!"
+    return out
+
+
+COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def number_phrases():
+    src = (ROOT / "letters.js").read_text(encoding="utf-8")
+    found = re.findall(r"^\s+'(\d+)':\s+\{ word: '([^']+)',\s+emoji: '[^']+',\s+fun: '((?:[^'\\]|\\.)*)'", src, re.M)
+    assert len(found) == 11, f"expected numbers 0-10 with word/emoji/fun in letters.js, found {len(found)}"
+    out = {}
+    for n, w, fun in found:
+        out[f"intro_{n}"] = f"Let's draw the number {w}!"
+        out[f"done_{n}"] = f"You drew the number {w}!"
+        out[f"say_{n}"] = f"{w.capitalize()}!"
+        out[f"fun_{n}"] = fun.replace("\\'", "'")
+    for i in range(1, 11):  # counting in the celebration: "One! Two! Three!"
+        out[f"count_{i}"] = f"{COUNT_WORDS[i].capitalize()}!"
     return out
 
 
@@ -166,6 +184,7 @@ def main():
     if args.all:
         jobs.update(BASE_PHRASES)
         jobs.update(letter_phrases())
+        jobs.update(number_phrases())
     name = (args.name or manifest.get("name") or "").strip()
     spoken = (args.say or args.name or manifest.get("nameSpoken") or name).strip()
     if name and (args.name or args.all):

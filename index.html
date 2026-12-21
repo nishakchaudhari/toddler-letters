@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#faf5ec">
 <title>Letter Doodles</title>
-<meta name="claude:search" content="A letter-tracing game for toddlers: pick a letter from A to Z, follow the green dot along a dotted path to the star, and get a spoken cheer, a dancing letter and confetti when it is done. Calm cream-and-navy screens with soft muted colours, chunky and touch-friendly, with a friendly open-source voice. Like an alphabet handwriting or ABC tracing app for preschoolers.">
+<meta name="claude:search" content="A letter- and number-tracing game for toddlers: pick a letter from A to Z or a number from 0 to 10, follow the green dot along a dotted path to the star, and get a spoken cheer, a dancing letter and confetti when it is done. Calm cream-and-navy screens with soft muted colours, chunky and touch-friendly, with a friendly open-source voice. Like an alphabet handwriting or ABC tracing app for preschoolers.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -25,6 +25,10 @@
 
 <!-- 2. Pick a letter -->
 <section id="home" class="screen">
+  <div class="tabs" role="tablist">
+    <button class="tab" data-tab="abc" aria-label="Letters">ABC</button>
+    <button class="tab" data-tab="123" aria-label="Numbers">123</button>
+  </div>
   <div id="grid" class="grid"></div>
   <button id="gear" class="gear" aria-label="Grown-ups: press and hold for settings">
     <svg viewBox="0 0 36 36"><circle class="ring" cx="18" cy="18" r="16"/></svg><span>⚙️</span>
@@ -55,6 +59,7 @@
       <div id="party-letter" class="party-letter">A</div>
       <div id="party-emoji" class="party-emoji">🍎</div>
     </div>
+    <div id="party-count" class="party-count"></div>
     <div id="party-word" class="party-word">apple</div>
   </div>
   <div id="party-buttons" class="party-buttons">

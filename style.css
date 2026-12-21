@@ -61,7 +61,15 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 @keyframes breathe { 50% { transform: scale(1.08); } }
 
 /* ---------- Home grid ---------- */
-#home { background: var(--cream); }
+#home { background: var(--cream); justify-content: flex-start; }
+.tabs { display: flex; gap: 2vmin; padding: 3vmin 0 0; flex: none; }
+.tab {
+  min-width: clamp(110px, 22vmin, 200px); padding: 1.2vmin 3vmin; border-radius: 999px;
+  font-size: clamp(30px, 6.5vmin, 60px); font-weight: 800; letter-spacing: .04em;
+  background: #fff; color: #a69a86; box-shadow: 0 .8vmin 0 var(--line);
+}
+.tab.on { background: var(--ink); color: #fff; box-shadow: 0 .8vmin 0 #1d2539; }
+.tab:active { transform: translateY(.5vmin); }
 .grid {
   display: grid; gap: 2.2vmin; padding: 3vmin; width: 100%; height: 100%;
   grid-template-columns: repeat(auto-fit, minmax(clamp(70px, 14vmin, 140px), 1fr));
@@ -156,3 +164,15 @@ dialog input[type=checkbox] { width: 22px; height: 22px; }
 @media (prefers-reduced-motion: reduce) {
   .sky span, .title span, .tile .star, .peek { animation: none; }
 }
+
+/* ---------- Numbers ---------- */
+.grid { flex: 1; min-height: 0; height: auto; }
+#party.number .party-letter { font-size: clamp(120px, 30vmin, 300px); }
+.grid.nums { grid-template-columns: repeat(auto-fit, minmax(clamp(86px, 17vmin, 170px), 1fr)); }
+.grid.nums .tile { width: clamp(86px, 17vmin, 170px); font-size: clamp(50px, 11vmin, 110px); }
+.tile.wide { letter-spacing: -.04em; }
+#party.number .party-emoji:empty { display: none; }
+.party-count { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vmin; max-width: 92vw; margin: 0 auto; min-height: 0; }
+.count-item { background: none; padding: 0; font-size: clamp(38px, 8.5vmin, 84px); line-height: 1.1; animation: pop-in .45s cubic-bezier(.3,1.6,.5,1); }
+.count-item.hop, .count-item.jump { animation: jump .8s cubic-bezier(.3,1.6,.5,1); }
+#party:not(.number) .party-count { display: none; }
